@@ -157,6 +157,15 @@ function beergame_menu() {
     'weight' => 10,
     'file' => 'beergame.pages.inc',
   );
+  $items['beergame/%beergame_game/reset'] = array(
+    'title' => 'Reset game',
+    'page callback' => 'backdrop_get_form',
+    'page arguments' => array('beergame_game_reset_form', 1),
+    'access callback' => 'beergame_game_access',
+    'access arguments' => array('update', 1),
+    'type' => MENU_CALLBACK,
+    'file' => 'beergame.pages.inc',
+  );
   $items['beergame/%beergame_game/board-state'] = array(
     'page callback' => 'beergame_board_state_callback',
     'page arguments' => array(1),
@@ -651,6 +660,57 @@ function beergame_game_start(BeerGame $game) {
     // Teams made up entirely of computer players play through at once.
     beergame_team_advance($game, $team->tid);
   }
+}
+
+/**
+ * Puts a game back to setup, as if it had never started.
+ *
+ * Teams, the people in each position and the settings are kept. Every week
+ * played is deleted, and what was decided when the game started (a surprise
+ * demand scenario, the timer) is cleared, so it is decided afresh.
+ *
+ * @param BeerGame $game
+ *   The game.
+ */
+function beergame_game_reset(BeerGame $game) {
+  $transaction = db_transaction();
+  foreach (beergame_teams_load($game) as $team) {
+    db_delete('beergame_log')->condition('tid', $team->tid)->execute();
+    $team->week = 0;
+    $team->status = 'ready';
+    $team->state = array();
+    $team->deadline = 0;
+    foreach ($team->positions as $position) {
+      $position->pending_order = NULL;
+      // People who were replaced during the game are no longer part of it.
+      $position->former_uid = 0;
+    }
+    beergame_team_save($team);
+  }
+  unset($game->settings['demand_scenario'], $game->settings['demand_schedule'], $game->settings['timer_running'], $game->settings['paused_at']);
+  $game->status = 'setup';
+  $game->save();
+  backdrop_static_reset('beergame_person_position');
+}
+
+/**
+ * Returns whether anyone is assigned to a position in a game.
+ *
+ * @param BeerGame $game
+ *   The game.
+ *
+ * @return bool
+ *   TRUE if at least one position is played by a person.
+ */
+function beergame_game_has_people(BeerGame $game) {
+  foreach (beergame_teams_load($game) as $team) {
+    foreach ($team->positions as $position) {
+      if ($position->uid) {
+        return TRUE;
+      }
+    }
+  }
+  return FALSE;
 }
 
 /**

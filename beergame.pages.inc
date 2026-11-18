@@ -738,6 +738,34 @@ function beergame_game_delete_form_submit($form, &$form_state) {
 }
 
 /**
+ * Form constructor for resetting a game to setup.
+ *
+ * @param BeerGame $game
+ *   The game.
+ */
+function beergame_game_reset_form($form, &$form_state, BeerGame $game) {
+  $form_state['game'] = $game;
+  return confirm_form(
+    $form,
+    t('Are you sure you want to reset the game %title?', array('%title' => $game->title)),
+    'beergame/' . $game->id(),
+    t('Every week played so far will be deleted, and the game goes back to setting up. Teams, the people in each position and the settings are kept, so you can change them and start again. A "Surprise me" scenario is picked again when the game restarts. This cannot be undone.'),
+    t('Reset game'),
+    t('Cancel')
+  );
+}
+
+/**
+ * Form submission handler for beergame_game_reset_form().
+ */
+function beergame_game_reset_form_submit($form, &$form_state) {
+  $game = $form_state['game'];
+  beergame_game_reset($game);
+  backdrop_set_message(t('The game %title has been reset. Change the teams or settings if you like, then start it again.', array('%title' => $game->title)));
+  $form_state['redirect'] = 'beergame/' . $game->id();
+}
+
+/**
  * Page callback: the game page.
  *
  * Facilitators see the dashboard; players are sent to their board.
@@ -902,11 +930,32 @@ function beergame_control_form($form, &$form_state, BeerGame $game) {
   $form['actions'] = array('#type' => 'actions');
   switch ($game->status) {
     case 'setup':
-      $form['actions']['start'] = array(
-        '#type' => 'submit',
-        '#value' => t('Start game'),
-        '#submit' => array('beergame_control_form_start'),
-      );
+      if (!empty($form_state['beergame_confirm_autoplay'])) {
+        // Nobody is in a position: starting would play the whole game at once.
+        $form['warning'] = array(
+          '#type' => 'help',
+          '#markup' => t('Nobody is assigned to a position yet, so autoplay would play every week at once and the game would finish straight away. <a href="@edit">Edit the game</a> to add people, or start anyway for a quick demonstration.', array('@edit' => url('beergame/' . $game->id() . '/edit'))),
+          '#weight' => -10,
+        );
+        $form['actions']['start'] = array(
+          '#type' => 'submit',
+          '#value' => t('Start with autoplay only'),
+          '#submit' => array('beergame_control_form_start'),
+        );
+        $form['actions']['edit'] = array(
+          '#type' => 'link',
+          '#title' => t('Edit the game'),
+          '#href' => 'beergame/' . $game->id() . '/edit',
+          '#attributes' => array('class' => array('button', 'button-secondary')),
+        );
+      }
+      else {
+        $form['actions']['start'] = array(
+          '#type' => 'submit',
+          '#value' => t('Start game'),
+          '#submit' => array('beergame_control_form_start'),
+        );
+      }
       break;
 
     case 'running':
@@ -960,6 +1009,14 @@ function beergame_control_form($form, &$form_state, BeerGame $game) {
       '#attributes' => array('class' => array('button')),
     );
   }
+  if ($game->status != 'setup') {
+    $form['actions']['reset'] = array(
+      '#type' => 'link',
+      '#title' => t('Reset game'),
+      '#href' => 'beergame/' . $game->id() . '/reset',
+      '#attributes' => array('class' => array('button', 'button-secondary')),
+    );
+  }
   return $form;
 }
 
@@ -970,6 +1027,12 @@ function beergame_control_form_start($form, &$form_state) {
   $game = $form_state['game'];
   if (!beergame_teams_load($game)) {
     backdrop_set_message(t('Add at least one team before starting the game.'), 'error');
+    return;
+  }
+  if (!beergame_game_has_people($game) && empty($form_state['beergame_confirm_autoplay'])) {
+    // Ask first; see beergame_control_form().
+    $form_state['beergame_confirm_autoplay'] = TRUE;
+    $form_state['rebuild'] = TRUE;
     return;
   }
   beergame_game_start($game);
