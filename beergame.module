@@ -1060,3 +1060,21 @@ function beergame_position_player_name($position) {
   $account = user_load($position->uid);
   return $account ? user_format_name($account) : t('Unknown');
 }
+
+/**
+ * Implements hook_simengine_other_games().
+ *
+ * Lists this game on Sim Engine's /games page, so a site with both has one
+ * front door, while this game runs on its own.
+ */
+function beergame_simengine_other_games() {
+  return array(
+    'beergame' => array(
+      'label' => t('Beer Game'),
+      'description' => t('A team runs a beer supply chain: retailer, wholesaler, distributor and factory. Small changes in orders swing into huge shortages and piles of stock.'),
+      'path' => 'beergame',
+      'create path' => user_access('facilitate beer games') ? 'beergame/add' : NULL,
+      'access' => user_access('play beer games') || user_access('facilitate beer games'),
+    ),
+  );
+}
