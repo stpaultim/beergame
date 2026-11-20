@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="20 210 540 360" width="540" height="360">
+  <title>Sketch of a factory, crates of beer and a beer mug, joined by arrows</title>
+  <defs>
+    <!-- Wobbly pencil line: two passes with different seeds. -->
+    <filter id="rough1" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="2" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="4" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="rough2" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves="2" seed="9" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="5" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- Watercolour wash: ragged edges. -->
+    <filter id="wash" x="-10%" y="-10%" width="120%" height="120%">
+      <feTurbulence type="fractalNoise" baseFrequency="0.02" numOctaves="3" seed="5" result="n"/>
+      <feDisplacementMap in="SourceGraphic" in2="n" scale="18" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <!-- Paper grain. -->
+    <filter id="paper">
+      <feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="1"/>
+      <feColorMatrix values="0 0 0 0 0.45  0 0 0 0 0.38  0 0 0 0 0.28  0 0 0 0.10 0"/>
+    </filter>
+
+    <g id="ink" fill="none" stroke="#2B2A28" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+      <!-- ===== Beer Game: factory, crates, mug ===== -->
+      <path d="M60 520 V420 L92 392 V420 L124 392 V420 L156 392 V420 L190 392 V520 Z"/>
+      <path d="M163 404 V330 H183 V396"/>
+      <path d="M173 322 c-12 -14 10 -24 0 -40 c-10 -16 16 -26 6 -44"/>
+      <path d="M108 520 V480 H134 V520"/>
+      <path d="M74 440 h20 v18 h-20 z M150 440 h20 v18 h-20 z"/>
+      <path d="M204 486 Q224 466 246 484 M236 474 L246 484 L234 490"/>
+      <path d="M256 520 V462 H316 V520 Z M256 462 L316 520 M316 462 L256 520"/>
+      <path d="M318 520 V462 H378 V520 Z M318 491 H378"/>
+      <path d="M286 460 V402 H346 V460 Z M286 402 L346 460"/>
+      <path d="M392 486 Q412 466 434 484 M424 474 L434 484 L422 490"/>
+      <path d="M446 432 V512 Q446 522 456 522 H498 Q508 522 508 512 V432"/>
+      <path d="M508 448 c30 0 30 50 0 50"/>
+      <path d="M440 436 q6 -20 22 -8 q10 -18 24 -4 q14 -14 26 2 q10 0 4 12 q-36 6 -76 -2 z"/>
+      <circle cx="466" cy="470" r="3"/><circle cx="484" cy="490" r="2.5"/><circle cx="474" cy="500" r="2"/>
+    </g>
+
+    <!-- Dice pips: drawn filled, outside the stroke group. -->
+    <g id="pips" fill="#2B2A28">
+      <g transform="rotate(-12 640 330)">
+        <circle cx="618" cy="308" r="7"/><circle cx="662" cy="308" r="7"/>
+        <circle cx="640" cy="330" r="7"/>
+        <circle cx="618" cy="352" r="7"/><circle cx="662" cy="352" r="7"/>
+      </g>
+      <g transform="rotate(16 760 372)">
+        <circle cx="744" cy="356" r="6"/><circle cx="760" cy="372" r="6"/><circle cx="776" cy="388" r="6"/>
+      </g>
+    </g>
+  </defs>
+
+  <!-- Paper -->
+  <rect x="20" y="210" width="540" height="360" fill="#F4EEDF"/>
+  <rect x="20" y="210" width="540" height="360" filter="url(#paper)"/>
+
+  <!-- Washes -->
+  <g filter="url(#wash)" opacity="0.5">
+    <path d="M250 405 H385 V525 H250 Z M440 430 H512 V525 H440 Z" fill="#E3A13B"/>
+    <path d="M60 425 H190 V520 H60 Z" fill="#C9B79A"/>
+  </g>
+
+
+  <!-- Ink, two passes -->
+  <use xlink:href="#ink" filter="url(#rough1)"/>
+  <use xlink:href="#ink" filter="url(#rough2)" opacity="0.4" transform="translate(1.5 1)"/>
+</svg>

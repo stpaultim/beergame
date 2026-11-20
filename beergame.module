@@ -1075,6 +1075,8 @@ function beergame_simengine_other_games() {
       'path' => 'beergame',
       'create path' => user_access('facilitate beer games') ? 'beergame/add' : NULL,
       'access' => user_access('play beer games') || user_access('facilitate beer games'),
+      'image' => backdrop_get_path('module', 'beergame') . '/images/beergame-card.svg',
+      'image alt' => t('Sketch of a factory, crates of beer and a beer mug, joined by arrows'),
     ),
   );
 }
