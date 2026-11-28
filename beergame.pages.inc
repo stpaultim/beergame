@@ -36,77 +36,300 @@ function beergame_demand_preview_callback() {
 }
 
 /**
- * Page callback: lists the games the current person plays or facilitates.
+ * Returns a game status as a small label.
+ *
+ * @param string $status
+ *   A game status: setup, running, paused or finished.
+ *
+ * @return string
+ *   HTML.
+ */
+function beergame_status_badge($status) {
+  $labels = beergame_status_labels();
+  $label = isset($labels[$status]) ? $labels[$status] : $status;
+  return '<span class="beergame-status-badge beergame-status-badge-' . backdrop_html_class($status) . '">' . check_plain($label) . '</span>';
+}
+
+/**
+ * Returns the small line under a game's name that tells games apart.
+ *
+ * Many games share the default name, so the line says when it was created and,
+ * for someone who does not run it, who does.
+ *
+ * @param BeerGame $game
+ *   The game.
+ * @param bool $show_facilitator
+ *   (optional) Add who runs the game. Defaults to FALSE.
+ *
+ * @return string
+ *   HTML.
+ */
+function beergame_game_subtitle(BeerGame $game, $show_facilitator = FALSE) {
+  $parts = array(t('Created @date', array('@date' => format_date($game->created, 'short'))));
+  if ($show_facilitator && ($facilitator = user_load($game->uid))) {
+    $parts[] = t('Facilitator: @name', array('@name' => user_format_name($facilitator)));
+  }
+  return '<div class="beergame-game-subtitle">' . implode(' · ', $parts) . '</div>';
+}
+
+/**
+ * Wraps part of the list page in a section with its own space.
+ *
+ * @param array $element
+ *   The render array to wrap.
+ * @param int $weight
+ *   The section's weight.
+ *
+ * @return array
+ *   A render array.
+ */
+function beergame_list_section(array $element, $weight = 0) {
+  return array(
+    '#type' => 'container',
+    '#attributes' => array('class' => array('beergame-section')),
+    '#weight' => $weight,
+    'content' => $element,
+  );
+}
+
+/**
+ * Builds the top of the Beer Game page: its picture, what it is, and the
+ * button to create a game.
+ *
+ * @return string
+ *   HTML.
+ */
+function beergame_list_header() {
+  $card = beergame_simengine_other_games()['beergame'];
+  $text = '<p>' . filter_xss($card['description']) . '</p>';
+  if (beergame_facilitator_access()) {
+    $text .= '<p class="beergame-create">' . l(t('Create a game'), 'beergame/add', array('attributes' => array('class' => array('button')))) . '</p>';
+  }
+  $image = theme('image', array(
+    'path' => $card['image'],
+    'alt' => $card['image alt'],
+    'width' => 540,
+    'height' => 360,
+    'attributes' => array('class' => array('beergame-header-image')),
+  ));
+  return '<div class="beergame-header beergame-header-has-image">' . $image . '<div class="beergame-header-text">' . $text . '</div></div>';
+}
+
+/**
+ * Returns a person's part in a game as small labels.
+ *
+ * @param bool $manage
+ *   Whether the person runs the game.
+ * @param object|false $position
+ *   The person's position in it, with a 'former' property, or FALSE.
+ *
+ * @return string
+ *   HTML.
+ */
+function beergame_role_badges($manage, $position) {
+  $badges = array();
+  if ($manage) {
+    $badges[] = '<span class="beergame-role-badge beergame-role-badge-facilitating">' . t('Facilitating') . '</span>';
+  }
+  if ($position) {
+    $badges[] = '<span class="beergame-role-badge beergame-role-badge-playing">' . ($position->former ? t('Playing (handed over)') : t('Playing')) . '</span>';
+  }
+  return implode(' ', $badges);
+}
+
+/**
+ * Collects the games a person runs or plays in, split into active and
+ * finished, for the games list.
+ *
+ * @param object $account
+ *   The person.
+ *
+ * @return array
+ *   Two arrays, 'active' and 'finished', of rows keyed by game ID. Each row
+ *   has 'cells' (title, role, status, round and actions, as HTML) and
+ *   'deletable' (whether the person may delete the game).
+ */
+function beergame_my_games($account) {
+  $rows = array('active' => array(), 'finished' => array());
+  if (!$account->uid) {
+    return $rows;
+  }
+  if (user_access('administer beer games', $account)) {
+    $gids = db_query('SELECT gid FROM {beergame_game} ORDER BY created DESC')->fetchCol();
+  }
+  else {
+    $gids = db_query('SELECT DISTINCT g.gid, g.created FROM {beergame_game} g LEFT JOIN {beergame_team} t ON t.gid = g.gid LEFT JOIN {beergame_position} s ON s.tid = t.tid WHERE g.uid = :uid OR s.uid = :seat_uid OR s.former_uid = :former ORDER BY g.created DESC', array(
+      ':uid' => $account->uid,
+      ':seat_uid' => $account->uid,
+      ':former' => $account->uid,
+    ))->fetchCol();
+  }
+  $games = entity_load('beergame_game', $gids);
+  foreach ($gids as $gid) {
+    if (!isset($games[$gid])) {
+      continue;
+    }
+    $game = $games[$gid];
+    $manage = beergame_game_access('update', $game, $account);
+    $position = beergame_person_position($game, $account->uid, TRUE);
+    if (!$manage && !$position) {
+      continue;
+    }
+    $base = 'beergame/' . $game->gid;
+    $over = $game->status == 'finished';
+    $team = $position ? beergame_team_load($position->tid) : FALSE;
+    if ($team) {
+      $round = $team->week;
+    }
+    else {
+      $round = db_query('SELECT MAX(week) FROM {beergame_team} WHERE gid = :gid', array(':gid' => $game->gid))->fetchField();
+    }
+    $round_text = $round ? $round : '-';
+
+
+    // Buttons for what the person can do here, then smaller links.
+    $buttons = array();
+    $links = array();
+    if ($position) {
+      $buttons[] = l($over ? t('View') : t('Play'), $base . '/play', array('attributes' => array('class' => array('button', 'button-small'))));
+    }
+    if ($manage) {
+      $buttons[] = l(t('Dashboard'), $base, array('attributes' => array('class' => array('button', 'button-small') + ($buttons ? array(2 => 'button-secondary') : array()))));
+    }
+    if (beergame_game_access('results', $game, $account)) {
+      $links[] = l(t('Results'), $base . '/results');
+    }
+    if ($manage) {
+      $links[] = l(t('Edit'), $base . '/edit');
+    }
+    $deletable = beergame_game_access('delete', $game, $account);
+    if ($deletable) {
+      $links[] = l(t('Delete'), $base . '/delete');
+    }
+
+    $rows[$over ? 'finished' : 'active'][$game->gid] = array(
+      'cells' => array(
+        'title' => l($game->title, $base . '/details') . beergame_game_subtitle($game, !$manage),
+        'role' => beergame_role_badges($manage, $position),
+        'status' => beergame_status_badge($game->status),
+        'round' => $round_text,
+        'actions' => implode(' ', $buttons) . ($links ? ' <span class="beergame-row-links">' . implode(' · ', $links) . '</span>' : ''),
+      ),
+      'deletable' => $deletable,
+    );
+  }
+  return $rows;
+}
+
+/**
+ * Page callback: lists the games the current person runs or plays in.
+ *
+ * Two tables: the games still going, and the finished ones folded away. Each
+ * row says whether the person runs the game, plays in it, or both. The rest
+ * about a game is on its details page.
  */
 function beergame_list_page() {
   global $user;
   $build = array();
-  $status_labels = beergame_status_labels();
-  $role_labels = beergame_role_labels();
+  $build['header'] = array(
+    '#markup' => beergame_list_header(),
+    '#weight' => -20,
+  );
 
-  $query = 'SELECT g.gid, t.name AS team, t.week, p.role,'
-    . ' (SELECT SUM(l.cost) FROM {beergame_log} l WHERE l.tid = p.tid AND l.role = p.role) AS position_cost,'
-    . ' (SELECT SUM(l.cost) FROM {beergame_log} l WHERE l.tid = p.tid) AS team_cost,'
-    . ' (SELECT MAX(l.week) FROM {beergame_log} l WHERE l.tid = p.tid) AS weeks_played'
-    . ' FROM {beergame_position} p INNER JOIN {beergame_team} t ON t.tid = p.tid INNER JOIN {beergame_game} g ON g.gid = t.gid'
-    // Include positions handed over to the computer or someone else, so the
-    // person can still follow the game and see the results.
-    . ' WHERE p.uid = :uid OR (p.former_uid = :former_uid AND NOT EXISTS (SELECT 1 FROM {beergame_position} p2 INNER JOIN {beergame_team} t2 ON t2.tid = p2.tid WHERE t2.gid = g.gid AND p2.uid = :current_uid))'
-    . ' ORDER BY g.created DESC';
-  if (beergame_facilitator_access()) {
-    $facilitating = backdrop_get_form('beergame_facilitating_form');
-    // While confirming a deletion, show only the confirmation.
-    if (isset($facilitating['confirm'])) {
-      return $facilitating;
-    }
+  // Deleting asks first: while confirming, show only the question.
+  $finished_form = backdrop_get_form('beergame_facilitating_form');
+  if (isset($finished_form['confirm'])) {
+    return $finished_form;
   }
 
-  $result = db_query($query, array(':uid' => $user->uid, ':former_uid' => $user->uid, ':current_uid' => $user->uid));
-  $rows = array();
-  foreach ($result as $record) {
-    $game = beergame_game_load($record->gid);
-    $links = array();
-    // Before the game starts, the board waits and comes alive when the
-    // facilitator starts it.
-    $links[] = l(t('Play'), 'beergame/' . $game->gid . '/play');
-    if (beergame_game_access('results', $game)) {
-      $links[] = l(t('Results'), 'beergame/' . $game->gid . '/results');
-    }
-    $rows[] = array(
-      check_plain($game->title),
-      format_date($game->created, 'short'),
-      check_plain($record->team),
-      $role_labels[$record->role],
-      $status_labels[$game->status],
-      $record->week ? $record->week : '-',
-      // Knowing the scenario would give the game away, so players only see
-      // it once the game is over.
-      $game->status == 'finished' ? beergame_demand_scenario_label($game) : t('Revealed at the end'),
-      isset($record->position_cost) ? '$' . number_format($record->position_cost, 2) : '-',
-      isset($record->team_cost) ? '$' . number_format($record->team_cost, 2) : '-',
-      // Shown once the game is over, like the scenario.
-      $game->status == 'finished' && $record->weeks_played ? '$' . number_format(array_sum(beergame_benchmark($game, (int) $record->weeks_played)), 2) : '-',
-      implode(' · ', $links),
-    );
+  $games = beergame_my_games($user);
+  $header = array(t('Game'), t('You are'), t('Status'), t('Week'), '');
+  $active = array();
+  foreach ($games['active'] as $row) {
+    $active[] = array_values($row['cells']);
   }
-  if ($rows || !beergame_facilitator_access()) {
-    $build['playing'] = array(
+  if ($active || !$games['finished']) {
+    $build['active'] = beergame_list_section(array(
       '#theme' => 'table',
-      '#caption' => t('Games you are playing'),
-      '#header' => array(t('Game'), t('Played'), t('Team'), t('Position'), t('Status'), t('Week'), t('Scenario'), t('Your cost'), t('Team cost'), t('Computers alone'), t('Operations')),
-      '#rows' => $rows,
-      '#empty' => t('You have not been given a position in any game yet. Your facilitator will add you to a team.'),
-    );
+      '#caption' => t('Active games'),
+      '#header' => $header,
+      '#rows' => $active,
+      '#empty' => beergame_facilitator_access()
+        ? t('You have no active games. Create one with the button above.')
+        : t('You are not in any active game. Your facilitator will give you a position.'),
+    ), 0);
   }
-
-  if (isset($facilitating)) {
-    $build['facilitating'] = $facilitating;
+  if ($games['finished']) {
+    $build['finished'] = beergame_list_section($finished_form, 5);
   }
   return $build;
 }
 
 /**
- * Form constructor for the games a person facilitates.
+ * Page callback: the details of one game, for the people in it.
+ *
+ * What the games list leaves out: who runs it, when it was made, the person's
+ * team and position, and what it has cost so far.
+ *
+ * @param BeerGame $game
+ *   The game.
+ */
+function beergame_game_details_page(BeerGame $game) {
+  global $user;
+  $facilitator = user_load($game->uid);
+  $role_labels = beergame_role_labels();
+
+  $details = array();
+  $details[t('Facilitator')] = $facilitator ? check_plain(user_format_name($facilitator)) : '';
+  $details[t('Status')] = beergame_status_badge($game->status);
+  $details[t('Created')] = format_date($game->created, 'long');
+  if ($game->uid == $user->uid) {
+    $details[t('You are')] = t('Facilitator');
+  }
+  $person = beergame_person_position($game, $user->uid, TRUE);
+  if ($person) {
+    $team = beergame_team_load($person->tid);
+    $details[t('You are')] = ($game->uid == $user->uid ? t('Facilitator') . '; ' : '') . check_plain($role_labels[$person->role]) . ($person->former ? ' ' . t('(handed over)') : '');
+    $details[t('Team')] = check_plain($team->name);
+    $details[t('Week')] = $team->week ? $team->week : '-';
+    // Knowing the scenario would give the game away, so players only see it
+    // once the game is over.
+    $details[t('Scenario')] = $game->status == 'finished' ? check_plain(beergame_demand_scenario_label($game)) : t('Revealed at the end');
+    $position_cost = db_query('SELECT SUM(cost) FROM {beergame_log} WHERE tid = :tid AND role = :role', array(':tid' => $person->tid, ':role' => $person->role))->fetchField();
+    $team_cost = db_query('SELECT SUM(cost) FROM {beergame_log} WHERE tid = :tid', array(':tid' => $person->tid))->fetchField();
+    $weeks_played = db_query('SELECT MAX(week) FROM {beergame_log} WHERE tid = :tid', array(':tid' => $person->tid))->fetchField();
+    $details[t('Your cost')] = isset($position_cost) ? '$' . number_format($position_cost, 2) : '-';
+    $details[t('Team cost')] = isset($team_cost) ? '$' . number_format($team_cost, 2) : '-';
+    // Shown once the game is over, like the scenario.
+    $details[t('Computers alone')] = $game->status == 'finished' && $weeks_played ? '$' . number_format(array_sum(beergame_benchmark($game, (int) $weeks_played)), 2) : '-';
+  }
+  $items = '';
+  foreach ($details as $label => $value) {
+    $items .= '<div><dt>' . $label . '</dt><dd>' . $value . '</dd></div>';
+  }
+  $build['details'] = array(
+    '#markup' => '<dl class="beergame-details">' . $items . '</dl>',
+  );
+
+  $links = array();
+  if (beergame_game_access('play', $game)) {
+    $links[] = l($game->status == 'finished' ? t('View') : t('Play'), 'beergame/' . $game->id() . '/play', array('attributes' => array('class' => array('button'))));
+  }
+  if (beergame_game_access('update', $game)) {
+    $links[] = l(t('Dashboard'), 'beergame/' . $game->id(), array('attributes' => array('class' => array('button', 'button-secondary'))));
+  }
+  if (beergame_game_access('results', $game)) {
+    $links[] = l(t('Results'), 'beergame/' . $game->id() . '/results', array('attributes' => array('class' => array('button', 'button-secondary'))));
+  }
+  $links[] = l(t('All Beer Game games'), 'beergame');
+  $build['links'] = array(
+    '#markup' => '<p class="beergame-details-links">' . implode(' ', $links) . '</p>',
+  );
+  return $build;
+}
+
+/**
+ * Form constructor for the finished games a person runs or played in.
  *
  * Lists the games with checkboxes so several can be deleted at once. After
  * "Delete selected games" the form rebuilds as a confirmation step.
@@ -139,50 +362,60 @@ function beergame_facilitating_form($form, &$form_state) {
     );
   }
 
-  $status_labels = beergame_status_labels();
-  $query = db_select('beergame_game', 'g')
-    ->fields('g', array('gid'))
-    ->orderBy('created', 'DESC');
-  if (!user_access('administer beer games')) {
-    $query->condition('uid', $user->uid);
-  }
-  $options = array();
-  foreach (entity_load('beergame_game', $query->execute()->fetchCol()) as $game) {
-    $team_count = db_query('SELECT COUNT(*) FROM {beergame_team} WHERE gid = :gid', array(':gid' => $game->gid))->fetchField();
-    $links = array(
-      l(t('Edit'), 'beergame/' . $game->gid . '/edit'),
-      l(t('Delete'), 'beergame/' . $game->gid . '/delete'),
-    );
-    $options[$game->gid] = array(
-      'title' => l($game->title, 'beergame/' . $game->gid),
-      'status' => $status_labels[$game->status],
-      'teams' => $team_count,
-      'created' => format_date($game->created, 'short'),
-      'operations' => implode(' · ', $links),
-    );
+  $games = beergame_my_games($user);
+  $finished = $games['finished'];
+  if (!$finished) {
+    return $form;
   }
 
-  // Table select has no caption, so the heading stands in for it.
-  $form['heading'] = array(
-    '#markup' => '<h2>' . t('Games you facilitate') . '</h2>',
+  // The finished games, folded away. Only games the person may delete have a
+  // box to tick; the button to delete them is quiet and off until one is.
+  $header = array(
+    'title' => t('Game'),
+    'role' => t('You are'),
+    'status' => t('Status'),
+    'round' => t('Week'),
+    'actions' => '',
   );
-  $form['games'] = array(
-    '#type' => 'tableselect',
-    '#header' => array(
-      'title' => t('Game'),
-      'status' => t('Status'),
-      'teams' => t('Teams'),
-      'created' => t('Created'),
-      'operations' => t('Operations'),
-    ),
-    '#options' => $options,
-    '#empty' => t('No games yet. <a href="@url">Create a game</a>.', array('@url' => url('beergame/add'))),
+  $options = array();
+  $deletable = FALSE;
+  foreach ($finished as $gid => $row) {
+    $options[$gid] = $row['cells'];
+    if ($row['deletable']) {
+      $deletable = TRUE;
+    }
+    else {
+      $options[$gid]['#disabled'] = TRUE;
+    }
+  }
+  $form['finished'] = array(
+    '#type' => 'details',
+    '#summary' => format_plural(count($finished), 'Finished games (1)', 'Finished games (@count)'),
+    '#open' => FALSE,
   );
-  if ($options) {
-    $form['actions'] = array('#type' => 'actions');
-    $form['actions']['delete'] = array(
+  if ($deletable) {
+    $form['finished']['games'] = array(
+      '#type' => 'tableselect',
+      '#header' => $header,
+      '#options' => $options,
+    );
+    $form['finished']['actions'] = array('#type' => 'actions');
+    $form['finished']['actions']['delete'] = array(
       '#type' => 'submit',
       '#value' => t('Delete selected games'),
+      '#attributes' => array('class' => array('button-secondary', 'beergame-delete-selected')),
+    );
+    $form['#attached']['js'][] = backdrop_get_path('module', 'beergame') . '/js/beergame.list.js';
+  }
+  else {
+    $rows = array();
+    foreach ($finished as $row) {
+      $rows[] = array_values($row['cells']);
+    }
+    $form['finished']['table'] = array(
+      '#theme' => 'table',
+      '#header' => array_values($header),
+      '#rows' => $rows,
     );
   }
   return $form;
@@ -505,7 +738,7 @@ function beergame_game_form($form, &$form_state, BeerGame $game) {
   $form['title'] = array(
     '#type' => 'textfield',
     '#title' => t('Game name'),
-    '#default_value' => $game->title ? $game->title : t('Beer Game, @date', array('@date' => format_date(REQUEST_TIME, 'custom', 'F j, Y'))),
+    '#default_value' => $game->title ? $game->title : t('Beer Game, @date', array('@date' => format_date(REQUEST_TIME, 'custom', 'M j, Y g:ia'))),
     '#required' => TRUE,
     '#maxlength' => 255,
   );

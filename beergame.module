@@ -83,7 +83,7 @@ function beergame_menu() {
     'title' => 'Create a game',
     'page callback' => 'beergame_game_add_page',
     'access arguments' => array('facilitate beer games'),
-    'type' => MENU_LOCAL_ACTION,
+    'type' => MENU_CALLBACK,
     'file' => 'beergame.pages.inc',
   );
   $items['beergame/autocomplete'] = array(
@@ -116,6 +116,15 @@ function beergame_menu() {
     'access arguments' => array('update', 1),
     'type' => MENU_DEFAULT_LOCAL_TASK,
     'weight' => -10,
+  );
+  $items['beergame/%beergame_game/details'] = array(
+    'title' => 'Details',
+    'page callback' => 'beergame_game_details_page',
+    'page arguments' => array(1),
+    'access callback' => 'beergame_game_access',
+    'access arguments' => array('view', 1),
+    'type' => MENU_CALLBACK,
+    'file' => 'beergame.pages.inc',
   );
   $items['beergame/%beergame_game/play'] = array(
     'title' => 'Play',

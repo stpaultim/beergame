@@ -713,3 +713,152 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* The Beer Game page: its picture and a button, then sections. */
+.beergame-header {
+  margin: 0 0 1.5rem;
+}
+.beergame-header-has-image {
+  display: grid;
+  grid-template-columns: minmax(0, 16rem) minmax(0, 1fr);
+  column-gap: 1.5rem;
+  align-items: start;
+}
+.beergame-header-image {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 0.5rem;
+}
+.beergame-create {
+  margin: 0;
+}
+@media (max-width: 36em) {
+  .beergame-header-has-image {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .beergame-header-image {
+    max-width: 20rem;
+    margin-bottom: 0.75rem;
+  }
+}
+
+/* Each part of the page in a box of its own. Neutral colours, so a theme's
+   colour scheme still shows through. */
+.beergame-section {
+  margin: 0 0 1.5rem;
+  padding: 0.75rem 1.25rem 1rem;
+  border: 1px solid rgba(128, 128, 128, 0.35);
+  border-radius: 8px;
+}
+.beergame-section caption,
+.beergame-section h2 {
+  caption-side: top;
+  text-align: start;
+  font-size: 1.4rem;
+  margin: 0 0 0.5rem;
+}
+.beergame-section table {
+  margin-bottom: 0;
+}
+
+/* A game's status as a small label: the words carry the meaning. */
+.beergame-status-badge {
+  display: inline-block;
+  padding: 0 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  color: inherit;
+  opacity: 0.8;
+}
+.beergame-status-badge-running {
+  color: #067647;
+  opacity: 1;
+  font-weight: 600;
+}
+.beergame-status-badge-paused {
+  color: #b54708;
+  opacity: 1;
+}
+
+/* A game's details page. */
+.beergame-details {
+  margin: 0 0 1.5rem;
+  max-width: 40rem;
+}
+.beergame-details > div {
+  display: grid;
+  grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr);
+  column-gap: 1rem;
+  padding: 0.4rem 0;
+  border-bottom: 1px solid rgba(128, 128, 128, 0.3);
+}
+.beergame-details dt {
+  font-weight: 600;
+}
+.beergame-details dd {
+  margin: 0;
+}
+.beergame-details-links .button {
+  margin-inline-end: 0.5rem;
+}
+
+
+/* The small line under a game's name, and finished games folded away. */
+.beergame-game-subtitle {
+  font-size: 0.85rem;
+  opacity: 0.75;
+}
+/* A fold inside a section reads as the section's heading with a small
+   triangle, not as a second box with its own header bar. */
+.beergame-section details {
+  margin: 0;
+  border: 0;
+}
+.beergame-section details > summary {
+  padding-block: 0.8em;
+  padding-inline: 1.4em 0;
+  font-family: var(--font-heading, inherit);
+  font-size: 1.4rem;
+  text-transform: none;
+  color: inherit;
+  background: none;
+}
+.beergame-section details > summary:before {
+  top: 1.2em;
+  inset-inline-start: 0.2em;
+}
+.beergame-section details[open] > summary {
+  border-bottom: 0;
+}
+.beergame-section details .details-content-wrapper,
+.beergame-section details .details-child-wrapper {
+  padding: 0;
+}
+.beergame-delete-selected:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Whether the person runs a game, plays in it, or both; and the row's links. */
+.beergame-role-badge {
+  display: inline-block;
+  margin: 0 0.25rem 0.25rem 0;
+  padding: 0 0.55rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+.beergame-role-badge-facilitating {
+  font-weight: 600;
+  opacity: 1;
+}
+.beergame-row-links {
+  display: inline-block;
+  margin-inline-start: 0.4rem;
+  font-size: 0.9rem;
+}
